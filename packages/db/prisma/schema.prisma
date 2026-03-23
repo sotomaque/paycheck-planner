@@ -72,9 +72,10 @@ model Allocation {
   paycheckId String
   parentId   String?
   label      String
-  amount     Int
-  category   AllocationCategory
-  sortOrder  Int                @default(0)
+  amount       Int
+  actualAmount Int?
+  category     AllocationCategory
+  sortOrder    Int                @default(0)
   createdAt  DateTime           @default(now())
   updatedAt  DateTime           @updatedAt
 

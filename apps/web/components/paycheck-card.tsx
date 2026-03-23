@@ -1,8 +1,13 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { addDays } from "date-fns";
+import { CopyPlus, Pencil } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
 import { type CategoryKey, categoryColors, fmt } from "@/lib/format";
 import { useTRPC } from "@/lib/trpc/client";
+import { EditPaycheckForm } from "./edit-paycheck-form";
 
 type Paycheck = {
   id: string;
@@ -15,9 +20,16 @@ type Paycheck = {
     id: string;
     label: string;
     amount: number;
+    actualAmount: number | null;
     category: CategoryKey;
     parentId: string | null;
-    children: { id: string; label: string; amount: number; category: CategoryKey }[];
+    children: {
+      id: string;
+      label: string;
+      amount: number;
+      actualAmount: number | null;
+      category: CategoryKey;
+    }[];
   }[];
   todos: { id: string; label: string; done: boolean }[];
 };
@@ -75,6 +87,7 @@ export function PaycheckCard({
   active: boolean;
   onClick: () => void;
 }) {
+  const [editing, setEditing] = useState(false);
   const trpc = useTRPC();
   const queryClient = useQueryClient();
 
@@ -86,16 +99,23 @@ export function PaycheckCard({
     }),
   );
 
+  const duplicatePaycheck = useMutation(
+    trpc.paycheck.duplicate.mutationOptions({
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: trpc.paycheck.list.queryKey() });
+        toast.success("Paycheck duplicated");
+      },
+    }),
+  );
+
   const topAllocations = paycheck.allocations.filter((a) => !a.parentId);
   const totalIncome = paycheck.incomes.reduce((s, i) => s + i.amount, 0);
   const totalOut = topAllocations.reduce((s, a) => s + a.amount, 0);
   const unallocated = totalIncome - totalOut;
 
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`w-full text-left cursor-pointer rounded-xl border transition-all duration-200 ${
+    <div
+      className={`rounded-xl border transition-all duration-200 ${
         paycheck.highlight
           ? "border-zinc-400 bg-zinc-800/80"
           : active
@@ -104,7 +124,11 @@ export function PaycheckCard({
       }`}
     >
       {/* Header */}
-      <div className="px-5 pt-4 pb-3 flex items-center justify-between border-b border-zinc-700/50">
+      <button
+        type="button"
+        onClick={onClick}
+        className="w-full text-left px-5 pt-4 pb-3 flex items-center justify-between border-b border-zinc-700/50 cursor-pointer"
+      >
         <div className="flex items-center gap-3">
           {paycheck.highlight && (
             <span className="text-[10px] bg-zinc-100 text-zinc-900 px-1.5 py-0.5 rounded font-bold tracking-wider">
@@ -114,10 +138,10 @@ export function PaycheckCard({
           <span className="text-sm font-bold text-zinc-100 tracking-widest">{paycheck.label}</span>
         </div>
         <span className="text-lg font-bold text-zinc-100">{fmt(totalIncome)}</span>
-      </div>
+      </button>
 
       {/* Expanded detail */}
-      {active && (
+      {active && !editing && (
         <div className="px-5 py-4 space-y-4">
           {/* Income sources */}
           {paycheck.incomes.length > 1 && (
@@ -134,7 +158,9 @@ export function PaycheckCard({
 
           {/* Notes */}
           {paycheck.notes.length > 0 && (
-            <div className="text-xs text-zinc-500 italic">{paycheck.notes.join(" · ")}</div>
+            <div className="text-xs text-zinc-500 italic whitespace-pre-wrap">
+              {paycheck.notes[0]}
+            </div>
           )}
 
           {/* Allocations */}
@@ -149,7 +175,21 @@ export function PaycheckCard({
                       <span className={`w-1.5 h-1.5 rounded-full ${c.dot}`} />
                       <span className={`text-xs ${c.text}`}>{a.label}</span>
                     </div>
-                    <span className={`text-xs font-bold ${c.text}`}>{fmt(a.amount)}</span>
+                    <div className="flex items-center gap-2">
+                      <span className={`text-xs font-bold ${c.text}`}>{fmt(a.amount)}</span>
+                      {a.actualAmount != null && (
+                        <>
+                          <span className="text-[10px] text-zinc-600">→</span>
+                          <span
+                            className={`text-xs font-bold ${
+                              a.actualAmount <= a.amount ? "text-emerald-400" : "text-rose-400"
+                            }`}
+                          >
+                            {fmt(a.actualAmount)}
+                          </span>
+                        </>
+                      )}
+                    </div>
                   </div>
                   {a.children.length > 0 && (
                     <div className="ml-6 mt-1 space-y-1">
@@ -192,12 +232,47 @@ export function PaycheckCard({
               ))}
             </div>
           )}
+
+          {/* Actions */}
+          <div className="border-t border-zinc-700/50 pt-3 flex gap-4">
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              className="flex items-center gap-1.5 text-[10px] text-zinc-500 hover:text-zinc-300 transition-colors"
+            >
+              <Pencil className="w-3 h-3" />
+              Edit
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                duplicatePaycheck.mutate({
+                  id: paycheck.id,
+                  date: addDays(new Date(paycheck.date), 14),
+                })
+              }
+              disabled={duplicatePaycheck.isPending}
+              className="flex items-center gap-1.5 text-[10px] text-zinc-500 hover:text-zinc-300 transition-colors disabled:opacity-50"
+            >
+              <CopyPlus className="w-3 h-3" />
+              {duplicatePaycheck.isPending ? "Duplicating..." : "Duplicate"}
+            </button>
+          </div>
         </div>
+      )}
+
+      {/* Edit form */}
+      {active && editing && (
+        <EditPaycheckForm paycheck={paycheck} onClose={() => setEditing(false)} />
       )}
 
       {/* Collapsed summary bar */}
       {!active && (
-        <div className="px-5 py-3 flex gap-2 flex-wrap">
+        <button
+          type="button"
+          onClick={onClick}
+          className="w-full text-left px-5 py-3 flex gap-2 flex-wrap cursor-pointer"
+        >
           {topAllocations.map((a) => {
             const c = categoryColors[a.category];
             return (
@@ -206,8 +281,8 @@ export function PaycheckCard({
               </span>
             );
           })}
-        </div>
+        </button>
       )}
-    </button>
+    </div>
   );
 }
