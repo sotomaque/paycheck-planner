@@ -1,0 +1,2 @@
+-- Seed data for local development
+-- This runs automatically on `supabase db reset`

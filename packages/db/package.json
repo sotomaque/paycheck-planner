@@ -1,0 +1,27 @@
+{
+  "name": "@workspace/db",
+  "version": "0.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "postinstall": "prisma generate",
+    "db:generate": "prisma generate",
+    "db:push": "prisma db push",
+    "db:migrate:new": "supabase db diff -f",
+    "db:reset": "supabase db reset",
+    "db:studio": "prisma studio",
+    "lint:types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@prisma/client": "~6.9.0"
+  },
+  "devDependencies": {
+    "@workspace/typescript-config": "workspace:*",
+    "prisma": "~6.9.0",
+    "supabase": "^2.76.12",
+    "typescript": "^5.9.2"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

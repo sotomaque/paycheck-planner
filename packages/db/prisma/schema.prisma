@@ -1,0 +1,103 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("POSTGRES_PRISMA_URL")
+  directUrl = env("POSTGRES_URL_NON_POOLING")
+}
+
+// ── User ────────────────────────────────────────────────────
+
+model User {
+  id        String   @id @default(cuid())
+  clerkId   String   @unique
+  email     String?
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  paychecks Paycheck[]
+}
+
+// ── Paycheck ────────────────────────────────────────────────
+
+model Paycheck {
+  id        String   @id @default(cuid())
+  userId    String
+  label     String
+  date      DateTime
+  notes     String[]
+  highlight Boolean  @default(false)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  incomes     IncomeSource[]
+  allocations Allocation[]
+  todos       Todo[]
+
+  @@index([userId])
+}
+
+// ── Income Source ────────────────────────────────────────────
+
+model IncomeSource {
+  id         String   @id @default(cuid())
+  paycheckId String
+  label      String
+  amount     Int
+  sortOrder  Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  paycheck Paycheck @relation(fields: [paycheckId], references: [id], onDelete: Cascade)
+
+  @@index([paycheckId])
+}
+
+// ── Allocation ──────────────────────────────────────────────
+
+enum AllocationCategory {
+  FIXED
+  SAVINGS
+  TRANSFER
+  DEBT
+}
+
+model Allocation {
+  id         String             @id @default(cuid())
+  paycheckId String
+  parentId   String?
+  label      String
+  amount     Int
+  category   AllocationCategory
+  sortOrder  Int                @default(0)
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+
+  paycheck Paycheck     @relation(fields: [paycheckId], references: [id], onDelete: Cascade)
+  parent   Allocation?  @relation("AllocationHierarchy", fields: [parentId], references: [id], onDelete: Cascade)
+  children Allocation[] @relation("AllocationHierarchy")
+
+  @@index([paycheckId])
+  @@index([parentId])
+}
+
+// ── Todo ────────────────────────────────────────────────────
+
+model Todo {
+  id         String   @id @default(cuid())
+  paycheckId String
+  label      String
+  done       Boolean  @default(false)
+  sortOrder  Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  paycheck Paycheck @relation(fields: [paycheckId], references: [id], onDelete: Cascade)
+
+  @@index([paycheckId])
+}
