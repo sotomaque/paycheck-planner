@@ -8,7 +8,10 @@ export const paycheckRouter = createTRPCRouter({
       where: { userId: ctx.userId },
       include: {
         incomes: { orderBy: { sortOrder: "asc" } },
-        allocations: { orderBy: { sortOrder: "asc" } },
+        allocations: {
+          orderBy: { sortOrder: "asc" },
+          include: { children: { orderBy: { sortOrder: "asc" } } },
+        },
         todos: { orderBy: { sortOrder: "asc" } },
       },
       orderBy: { date: "asc" },
@@ -20,7 +23,10 @@ export const paycheckRouter = createTRPCRouter({
       where: { id: input.id, userId: ctx.userId },
       include: {
         incomes: { orderBy: { sortOrder: "asc" } },
-        allocations: { orderBy: { sortOrder: "asc" } },
+        allocations: {
+          orderBy: { sortOrder: "asc" },
+          include: { children: { orderBy: { sortOrder: "asc" } } },
+        },
         todos: { orderBy: { sortOrder: "asc" } },
       },
     });

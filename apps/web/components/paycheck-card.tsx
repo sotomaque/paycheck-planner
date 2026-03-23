@@ -1,14 +1,13 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { AllocationCategory } from "@workspace/db";
-import { categoryColors, fmt } from "@/lib/format";
+import { type CategoryKey, categoryColors, fmt } from "@/lib/format";
 import { useTRPC } from "@/lib/trpc/client";
 
 type Paycheck = {
   id: string;
   label: string;
-  date: Date;
+  date: string | Date;
   notes: string[];
   highlight: boolean;
   incomes: { id: string; label: string; amount: number }[];
@@ -16,9 +15,9 @@ type Paycheck = {
     id: string;
     label: string;
     amount: number;
-    category: AllocationCategory;
+    category: CategoryKey;
     parentId: string | null;
-    children: { id: string; label: string; amount: number; category: AllocationCategory }[];
+    children: { id: string; label: string; amount: number; category: CategoryKey }[];
   }[];
   todos: { id: string; label: string; done: boolean }[];
 };
